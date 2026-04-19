@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>橘子网盘</title>
+    <!-- 引入Bootstrap用于快速实现样式与弹窗 -->
+    <link href="https://cdn.bootcdn.net/ajax/libs/twitter-bootstrap/5.3.0/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        /* 页面整体样式 */
+        body {
+            margin: 0;
+            padding: 0;
+            height: 100vh;
+            background-color: #f5f7fa;
+            font-family: "Microsoft YaHei", sans-serif;
+        }
+        /* 顶部导航栏（右上角布局） */
+        .header {
+            width: 100%;
+            height: 60px;
+            background-color: #fff;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            display: flex;
+            align-items: center;
+            justify-content: flex-end; /* 靠右对齐 */
+            padding: 0 40px;
+            box-sizing: border-box;
+        }
+        /* 按钮样式 */
+        .auth-btn {
+            padding: 8px 16px;
+            border-radius: 4px;
+            border: none;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s ease;
+            margin-left: 20px; /* 按钮间距调整，适配靠右布局 */
+        }
+        .login-btn {
+            background-color: #fff;
+            color: #409eff;
+            border: 1px solid #409eff;
+        }
+        .login-btn:hover {
+            background-color: #e6f7ff;
+        }
+        .register-btn {
+            background-color: #409eff;
+            color: #fff;
+        }
+        .register-btn:hover {
+            background-color: #3391e9;
+        }
+        /* 中央欢迎语样式 */
+        .welcome-container {
+            height: calc(100vh - 60px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .welcome-text {
+            font-size: 48px;
+            color: #409eff;
+            font-weight: 600;
+        }
+        /* 弹窗表单样式 */
+        .modal-body {
+            padding: 25px;
+        }
+        .form-group {
+            margin-bottom: 20px;
+        }
+        .form-label {
+            font-weight: 500;
+            margin-bottom: 8px;
+            display: block;
+        }
+        .form-control {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        .form-control:focus {
+            outline: none;
+            border-color: #409eff;
+            box-shadow: 0 0 0 2px rgba(64, 158, 255, 0.2);
+        }
+        /* 错误提示样式 */
+        .error-tip {
+            color: #f56c6c;
+            font-size: 12px;
+            margin-top: 4px;
+            display: none;
+        }
+        /* 确保弹窗默认隐藏，仅点击按钮触发 */
+        .modal {
+            display: none;
+        }
+        /* 密码切换图标样式（默认灰色） */
+        .password-toggle {
+            position: absolute;
+            right: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            cursor: pointer;
+            color: #6c757d; /* Bootstrap默认灰色 */
+            width: 20px;
+            height: 20px;
+            transition: color 0.2s ease;
+        }
+        .password-toggle:hover {
+            color: #409eff; /* hover时变主题色 */
+        }
+        .password-input-group {
+            position: relative;
+        }
+    </style>
+</head>
+<body>
+    <!-- 顶部导航栏（右上角放置注册/登录按钮） -->
+    <div class="header">
+        <button class="auth-btn login-btn" id="loginBtn">登录</button>
+        <button class="auth-btn register-btn" id="registerBtn">注册</button>
+    </div>
+
+    <!-- 中央欢迎语（仅显示核心文本） -->
+    <div class="welcome-container">
+        <div class="welcome-text">欢迎使用橘子网盘</div>
+    </div>
+
+    <!-- 注册弹窗（默认隐藏，点击注册按钮弹出） -->
+    <div class="modal fade" id="registerModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-sm">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">用户注册</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="registerForm">
+                        <div class="form-group">
+                            <label class="form-label" for="registerUsername">用户名</label>
+                            <input type="text" class="form-control" id="registerUsername" placeholder="请输入数字和字母组合">
+                            <div class="error-tip" id="registerUsernameTip">用户名只能包含数字和字母</div>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="registerPassword">密码</label>
+                            <!-- 密码输入框 + 切换图标容器 -->
+                            <div class="password-input-group">
+                                <input type="password" class="form-control" id="registerPassword" placeholder="请输入至少6位密码">
+                                <!-- 默认灰色的眼睛图标（隐藏密码状态） -->
+                                <svg class="password-toggle" id="toggleRegisterPwd" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 16 16">
+                                    <path d="M16 8s-3-5.5-8-5.5S0 8 0 8s3 5.5 8 5.5S16 8 16 8zM1.173 8a13.133 13.133 0 0 1 1.66-2.043C4.12 4.668 5.88 3.5 8 3.5c2.12 0 3.879 1.168 5.168 2.457A13.133 13.133 0 0 1 14.828 8c-.058.087-.122.183-.195.288-.335.48-.83 1.12-1.465 1.755C11.879 11.332 10.119 12.5 8 12.5c-2.12 0-3.879-1.168-5.168-2.457A13.134 13.134 0 0 1 1.172 8z"/>
+                                    <path d="M8 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM4.5 8a3.5 3.5 0 1 1 7 0 3.5 3.5 0 0 1-7 0z"/>
+                                </svg>
+                            </div>
+                            <div class="error-tip" id="registerPasswordTip">密码长度不能少于6位</div>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="confirmPassword">确认密码</label>
+                            <!-- 确认密码输入框 + 切换图标容器 -->
+                            <div class="password-input-group">
+                                <input type="password" class="form-control" id="confirmPassword" placeholder="请再次输入密码">
+                                <!-- 默认灰色的眼睛图标（隐藏密码状态） -->
+                                <svg class="password-toggle" id="toggleConfirmPwd" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 16 16">
+                                    <path d="M16 8s-3-5.5-8-5.5S0 8 0 8s3 5.5 8 5.5S16 8 16 8zM1.173 8a13.133 13.133 0 0 1 1.66-2.043C4.12 4.668 5.88 3.5 8 3.5c2.12 0 3.879 1.168 5.168 2.457A13.133 13.133 0 0 1 14.828 8c-.058.087-.122.183-.195.288-.335.48-.83 1.12-1.465 1.755C11.879 11.332 10.119 12.5 8 12.5c-2.12 0-3.879-1.168-5.168-2.457A13.134 13.134 0 0 1 1.172 8z"/>
+                                <path d="M8 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM4.5 8a3.5 3.5 0 1 1 7 0 3.5 3.5 0 0 1-7 0z"/>
+                                </svg>
+                            </div>
+                            <div class="error-tip" id="confirmPasswordTip">两次输入的密码不一致</div>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-primary" id="submitRegister">确定</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 登录弹窗（默认隐藏，点击登录按钮弹出） -->
+    <div class="modal fade" id="loginModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-sm">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">用户登录</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="loginForm">
+                        <div class="form-group">
+                            <label class="form-label" for="loginUsername">用户名</label>
+                            <input type="text" class="form-control" id="loginUsername" placeholder="请输入用户名">
+                            <div class="error-tip" id="loginUsernameTip">用户名只能包含数字和字母</div>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="loginPassword">密码</label>
+                            <!-- 登录密码输入框 + 切换图标容器 -->
+                            <div class="password-input-group">
+                                <input type="password" class="form-control" id="loginPassword" placeholder="请输入密码">
+                                <!-- 默认灰色的眼睛图标（隐藏密码状态） -->
+                                <svg class="password-toggle" id="toggleLoginPwd" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 16 16">
+                                    <path d="M16 8s-3-5.5-8-5.5S0 8 0 8s3 5.5 8 5.5S16 8 16 8zM1.173 8a13.133 13.133 0 0 1 1.66-2.043C4.12 4.668 5.88 3.5 8 3.5c2.12 0 3.879 1.168 5.168 2.457A13.133 13.133 0 0 1 14.828 8c-.058.087-.122.183-.195.288-.335.48-.83 1.12-1.465 1.755C11.879 11.332 10.119 12.5 8 12.5c-2.12 0-3.879-1.168-5.168-2.457A13.134 13.134 0 0 1 1.172 8z"/>
+                                    <path d="M8 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM4.5 8a3.5 3.5 0 1 1 7 0 3.5 3.5 0 0 1-7 0z"/>
+                                </svg>
+                            </div>
+                            <div class="error-tip" id="loginPasswordTip">密码长度不能少于6位</div>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-primary" id="submitLogin">确定</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 引入Bootstrap JS用于弹窗控制，引入axios用于接口请求 -->
+    <script src="https://cdn.bootcdn.net/ajax/libs/twitter-bootstrap/5.3.0/js/bootstrap.min.js"></script>
+    <script src="axios.min.js"></script>
+    <script>
+        // 初始化模态框实例（确保弹窗默认隐藏）
+        const registerModal = new bootstrap.Modal(document.getElementById('registerModal'), {
+            backdrop: 'static', // 点击空白处不关闭弹窗
+            keyboard: false // 按ESC键不关闭弹窗
+        });
+        const loginModal = new bootstrap.Modal(document.getElementById('loginModal'), {
+            backdrop: 'static',
+            keyboard: false
+        });
+
+        // 注册弹窗相关元素
+        const registerBtn = document.getElementById('registerBtn');
+        const submitRegister = document.getElementById('submitRegister');
+        const registerUsername = document.getElementById('registerUsername');
+        const registerPassword = document.getElementById('registerPassword');
+        const confirmPassword = document.getElementById('confirmPassword');
+        const registerUsernameTip = document.getElementById('registerUsernameTip');
+        const registerPasswordTip = document.getElementById('registerPasswordTip');
+        const confirmPasswordTip = document.getElementById('confirmPasswordTip');
+        // 密码切换图标元素
+        const toggleRegisterPwd = document.getElementById('toggleRegisterPwd');
+        const toggleConfirmPwd = document.getElementById('toggleConfirmPwd');
+
+        // 登录弹窗相关元素
+        const loginBtn = document.getElementById('loginBtn');
+        const submitLogin = document.getElementById('submitLogin');
+        const loginUsername = document.getElementById('loginUsername');
+        const loginPassword = document.getElementById('loginPassword');
+        const loginUsernameTip = document.getElementById('loginUsernameTip');
+        const loginPasswordTip = document.getElementById('loginPasswordTip');
+        // 登录密码切换图标
+        const toggleLoginPwd = document.getElementById('toggleLoginPwd');
+
+        // 校验规则：用户名只能是数字和字母
+        function validateUsername(username) {
+            const reg = /^[A-Za-z0-9]+$/;
+            return reg.test(username);
+        }
+
+        // 校验规则：密码至少6位
+        function validatePassword(password) {
+            return password.length >= 6;
+        }
+
+        // 通用密码切换函数（默认灰色，切换时图标变化）
+        function togglePasswordVisibility(inputId, iconId) {
+            const input = document.getElementById(inputId);
+            const icon = document.getElementById(iconId);
+            if (input.type === 'password') {
+                // 显示密码：切换为睁眼图标（带斜线的眼睛）
+                input.type = 'text';
+                icon.innerHTML = `
+                    <path d="M10.5 8a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z"/>
+                    <path d="M0 8s3-5.5 8-5.5S16 8 16 8s-3 5.5-8 5.5S0 8 0 8zm8 3.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"/>
+                    <path d="M7.07 11.916a.5.5 0 0 1-.813-.586l.785-4.195a.5.5 0 0 1 .961-.039l.717 3.978a.5.5 0 0 1-.813.586L7.07 11.916z"/>
+                `;
+            } else {
+                // 隐藏密码：切换为闭眼图标（原始眼睛）
+                input.type = 'password';
+                icon.innerHTML = `
+                    <path d="M16 8s-3-5.5-8-5.5S0 8 0 8s3 5.5 8 5.5S16 8 16 8zM1.173 8a13.133 13.133 0 0 1 1.66-2.043C4.12 4.668 5.88 3.5 8 3.5c2.12 0 3.879 1.168 5.168 2.457A13.133 13.133 0 0 1 14.828 8c-.058.087-.122.183-.195.288-.335.48-.83 1.12-1.465 1.755C11.879 11.332 10.119 12.5 8 12.5c-2.12 0-3.879-1.168-5.168-2.457A13.134 13.134 0 0 1 1.172 8z"/>
+                    <path d="M8 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM4.5 8a3.5 3.5 0 1 1 7 0 3.5 3.5 0 0 1-7 0z"/>
+                `;
+            }
+        }
+
+        // 绑定密码切换事件
+        toggleRegisterPwd.addEventListener('click', () => togglePasswordVisibility('registerPassword', 'toggleRegisterPwd'));
+        toggleConfirmPwd.addEventListener('click', () => togglePasswordVisibility('confirmPassword', 'toggleConfirmPwd'));
+        toggleLoginPwd.addEventListener('click', () => togglePasswordVisibility('loginPassword', 'toggleLoginPwd'));
+
+        // 注册按钮点击事件：仅点击时弹出注册弹窗
+        registerBtn.addEventListener('click', () => {
+            // 打开弹窗前重置表单和错误提示
+            document.getElementById('registerForm').reset();
+            registerUsernameTip.style.display = 'none';
+            registerPasswordTip.style.display = 'none';
+            confirmPasswordTip.style.display = 'none';
+            // 重置密码输入框类型为password
+            registerPassword.type = 'password';
+            confirmPassword.type = 'password';
+            // 重置图标为闭眼状态
+            toggleRegisterPwd.innerHTML = `
+                <path d="M16 8s-3-5.5-8-5.5S0 8 0 8s3 5.5 8 5.5S16 8 16 8zM1.173 8a13.133 13.133 0 0 1 1.66-2.043C4.12 4.668 5.88 3.5 8 3.5c2.12 0 3.879 1.168 5.168 2.457A13.133 13.133 0 0 1 14.828 8c-.058.087-.122.183-.195.288-.335.48-.83 1.12-1.465 1.755C11.879 11.332 10.119 12.5 8 12.5c-2.12 0-3.879-1.168-5.168-2.457A13.134 13.134 0 0 1 1.172 8z"/>
+                <path d="M8 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM4.5 8a3.5 3.5 0 1 1 7 0 3.5 3.5 0 0 1-7 0z"/>
+            `;
+            toggleConfirmPwd.innerHTML = toggleRegisterPwd.innerHTML;
+            registerModal.show(); // 点击后才显示弹窗
+        });
+
+        // 登录按钮点击事件：仅点击时弹出登录弹窗
+        loginBtn.addEventListener('click', () => {
+            // 打开弹窗前重置表单和错误提示
+            document.getElementById('loginForm').reset();
+            loginUsernameTip.style.display = 'none';
+            loginPasswordTip.style.display = 'none';
+            // 重置密码输入框类型为password
+            loginPassword.type = 'password';
+            // 重置图标为闭眼状态
+            toggleLoginPwd.innerHTML = `
+                <path d="M16 8s-3-5.5-8-5.5S0 8 0 8s3 5.5 8 5.5S16 8 16 8zM1.173 8a13.133 13.133 0 0 1 1.66-2.043C4.12 4.668 5.88 3.5 8 3.5c2.12 0 3.879 1.168 5.168 2.457A13.133 13.133 0 0 1 14.828 8c-.058.087-.122.183-.195.288-.335.48-.83 1.12-1.465 1.755C11.879 11.332 10.119 12.5 8 12.5c-2.12 0-3.879-1.168-5.168-2.457A13.134 13.134 0 0 1 1.172 8z"/>
+                <path d="M8 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM4.5 8a3.5 3.5 0 1 1 7 0 3.5 3.5 0 0 1-7 0z"/>
+            `;
+            loginModal.show(); // 点击后才显示弹窗
+        });
+
+        // 注册确定按钮点击事件：校验+提交请求
+        submitRegister.addEventListener('click', () => {
+            const username = registerUsername.value.trim();
+            const password = registerPassword.value.trim();
+            const confirmPwd = confirmPassword.value.trim();
+            let isValidate = true;
+
+            // 用户名校验
+            if (!validateUsername(username)) {
+                registerUsernameTip.style.display = 'block';
+                isValidate = false;
+            } else {
+                registerUsernameTip.style.display = 'none';
+            }
+
+            // 密码校验
+            if (!validatePassword(password)) {
+                registerPasswordTip.style.display = 'block';
+                isValidate = false;
+            } else {
+                registerPasswordTip.style.display = 'none';
+            }
+
+            // 确认密码校验
+            if (password !== confirmPwd) {
+                confirmPasswordTip.style.display = 'block';
+                isValidate = false;
+            } else {
+                confirmPasswordTip.style.display = 'none';
+            }
+
+            // 校验通过，发送注册请求
+            if (isValidate) {
+                const params = {
+                    username: username,
+                    password: password // 需求要求明文传输，此处不做加密
+                };
+                axios({
+                    method: 'post',
+                    url: '/juzdownload/iam/register',
+                    data: params,
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                }).then(res => {
+                    // 注册成功回调（可根据后端返回调整）
+                    alert('注册成功！');
+                    registerModal.hide();
+                }).catch(err => {
+                    // 注册失败回调
+                    alert('注册失败：' + (err.response?.data?.msg || '网络异常'));
+                });
+            }
+        });
+
+        // 登录确定按钮点击事件：校验+提交请求
+        submitLogin.addEventListener('click', () => {
+            const username = loginUsername.value.trim();
+            const password = loginPassword.value.trim();
+            let isValidate = true;
+
+            // 用户名校验
+            if (!validateUsername(username)) {
+                loginUsernameTip.style.display = 'block';
+                isValidate = false;
+            } else {
+                loginUsernameTip.style.display = 'none';
+            }
+
+            // 密码校验
+            if (!validatePassword(password)) {
+                loginPasswordTip.style.display = 'block';
+                isValidate = false;
+            } else {
+                loginPasswordTip.style.display = 'none';
+            }
+
+            // 校验通过，发送登录请求
+            if (isValidate) {
+                const params = {
+                    username: username,
+                    password: password // 需求要求明文传输，此处不做加密
+                };
+                axios({
+                    method: 'post',
+                    url: '/juzdownload/iam/login',
+                    data: params,
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                }).then(res => {
+                    // 【核心修改】去掉登录成功弹窗，直接隐藏弹窗并跳转
+                    loginModal.hide();
+                    window.location.href = '/juzdownload/file';
+                }).catch(err => {
+                    // 登录失败回调（保留失败弹窗，方便用户排查问题）
+                    alert('登录失败：' + (err.response?.data?.msg || '网络异常'));
+                });
+            }
+        });
+
+        // 输入框实时校验（优化用户体验）
+        registerUsername.addEventListener('input', () => {
+            if (!validateUsername(registerUsername.value.trim())) {
+                registerUsernameTip.style.display = 'block';
+            } else {
+                registerUsernameTip.style.display = 'none';
+            }
+        });
+
+        registerPassword.addEventListener('input', () => {
+            if (!validatePassword(registerPassword.value.trim())) {
+                registerPasswordTip.style.display = 'block';
+            } else {
+                registerPasswordTip.style.display = 'none';
+            }
+        });
+
+        confirmPassword.addEventListener('input', () => {
+            if (registerPassword.value.trim() !== confirmPassword.value.trim()) {
+                confirmPasswordTip.style.display = 'block';
+            } else {
+                confirmPasswordTip.style.display = 'none';
+            }
+        });
+
+        loginUsername.addEventListener('input', () => {
+            if (!validateUsername(loginUsername.value.trim())) {
+                loginUsernameTip.style.display = 'block';
+            } else {
+                loginUsernameTip.style.display = 'none';
+            }
+        });
+
+        loginPassword.addEventListener('input', () => {
+            if (!validatePassword(loginPassword.value.trim())) {
+                loginPasswordTip.style.display = 'block';
+            } else {
+                loginPasswordTip.style.display = 'none';
+            }
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>橘子网盘 - 文件预览</title>
+    <link href="https://cdn.bootcdn.net/ajax/libs/twitter-bootstrap/5.3.0/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            min-height: 100vh;
+            background-color: #f5f7fa;
+            font-family: "Microsoft YaHei", sans-serif;
+        }
+        .header {
+            width: 100%;
+            height: 60px;
+            background-color: #fff;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 40px;
+            box-sizing: border-box;
+        }
+        .header-left {
+            font-size: 16px;
+            color: #333;
+            font-weight: 500;
+        }
+        .header-username {
+            color: #409eff;
+            font-weight: 600;
+        }
+        .auth-btn, .func-btn {
+            padding: 8px 16px;
+            border-radius: 4px;
+            border: none;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s ease;
+            margin-left: 20px;
+        }
+        .primary-btn {
+            background-color: #409eff;
+            color: #fff;
+        }
+        .primary-btn:hover {
+            background-color: #3391e9;
+        }
+        .secondary-btn {
+            background-color: #fff;
+            color: #409eff;
+            border: 1px solid #409eff;
+        }
+        .secondary-btn:hover {
+            background-color: #e6f7ff;
+        }
+        .danger-btn {
+            background-color: #f56c6c;
+            color: #fff;
+        }
+        .danger-btn:hover {
+            background-color: #e45656;
+        }
+        .btn-group {
+            display: inline-flex;
+            gap: 10px;
+        }
+        .content-container {
+            width: 100%;
+            max-width: 1200px;
+            margin: 50px auto;
+            background-color: #fff;
+            border-radius: 8px;
+            box-shadow: 0 2px 15px rgba(0, 0, 0, 0.08);
+            padding: 30px 40px;
+            box-sizing: border-box;
+        }
+        .file-operator-bar {
+            display: flex;
+            align-items: center;
+            justify-content: flex-start;
+            margin-bottom: 30px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid #eef1f5;
+        }
+        .file-operator-bar .func-btn {
+            margin-left: 0;
+            margin-right: 10px;
+        }
+        /* 隐藏原生file输入框 */
+        #fileInput {
+            display: none;
+        }
+        .tabs-content {
+            min-height: 300px;
+        }
+        .list-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+            gap: 20px;
+        }
+        .file-item, .dir-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px 10px;
+            border-radius: 6px;
+            border: 1px solid #f5f7fa;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            position: relative;
+        }
+        .file-item.selected, .dir-item.selected {
+            background-color: #cce5ff;
+            border-color: #409eff;
+            box-shadow: 0 0 0 2px rgba(64, 158, 255, 0.2);
+        }
+        .file-item:hover, .dir-item:hover {
+            background-color: #e6f7ff;
+            border-color: #409eff;
+        }
+        .file-item.selected:hover, .dir-item.selected:hover {
+            background-color: #cce5ff;
+        }
+        .item-icon {
+            font-size: 36px;
+            color: #409eff;
+            margin-bottom: 15px;
+        }
+        .dir-item .item-icon {
+            color: #f7ba1e;
+        }
+        .item-name {
+            font-size: 14px;
+            color: #333;
+            text-align: center;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            width: 100%;
+        }
+        .item-check {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            width: 20px;
+            height: 20px;
+            background-color: #409eff;
+            color: #fff;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            display: none;
+        }
+        .selected .item-check {
+            display: flex;
+        }
+        .hide-item {
+            display: none !important;
+        }
+        .loading-tip {
+            text-align: center;
+            font-size: 16px;
+            color: #666;
+            padding: 100px 0;
+        }
+        .confirm-modal-content {
+            text-align: center;
+        }
+        .confirm-modal-text {
+            font-size: 15px;
+            color: #666;
+            margin: 15px 0 25px;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="header-left">
+            当前登录：<span class="header-username" id="currentUsername">加载中...</span>
+        </div>
+        <div class="header-right">
+            <button class="func-btn secondary-btn" id="logoutBtn">登出</button>
+            <button class="func-btn danger-btn" id="unregisterBtn">注销</button>
+        </div>
+    </div>
+
+    <div class="content-container">
+        <div class="file-operator-bar" id="fileOperatorBar">
+            <div class="btn-group">
+                <!-- 修改：上传文件 → 上传 -->
+                <button class="func-btn primary-btn" id="uploadBtn">上传</button>
+                <button class="func-btn secondary-btn" id="downloadBtn">下载</button>
+                <button class="func-btn danger-btn" id="deleteBtn">删除</button>
+            </div>
+        </div>
+
+        <!-- 修正1：移除accept="*"，加multiple支持批量上传（核心优化） -->
+        <input type="file" id="fileInput" multiple />
+
+        <div class="tabs-content" id="tabsContent">
+            <div class="loading-tip" id="loadingTip">正在加载文件数据...</div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="logoutConfirmModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-sm">
+            <div class="modal-content confirm-modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">确认登出</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="confirm-modal-text">您确定要退出当前账号吗？</div>
+                </div>
+                <div class="modal-footer justify-content-center">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-primary" id="submitLogout">确定</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="unregisterConfirmModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-sm">
+            <div class="modal-content confirm-modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">注销</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+                </div>
+                <div class="modal-body">
+                    <!-- 修正2：删除错别字“复” -->
+                    <div class="confirm-modal-text">
+                        注销后将删除账号数据！<br>
+                        您确定要注销吗？
+                    </div>
+                </div>
+                <div class="modal-footer justify-content-center">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-danger" id="submitUnregister">确定</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.bootcdn.net/ajax/libs/twitter-bootstrap/5.3.0/js/bootstrap.min.js"></script>
+    <script src="axios.min.js"></script>
+    <script>
+        const logoutConfirmModal = new bootstrap.Modal(document.getElementById('logoutConfirmModal'), {
+            backdrop: 'static',
+            keyboard: false
+        });
+        const unregisterConfirmModal = new bootstrap.Modal(document.getElementById('unregisterConfirmModal'), {
+            backdrop: 'static',
+            keyboard: false
+        });
+
+        let spaceData = {
+            username: '',
+            file: [],
+            directory: []
+        };
+        const currentUsername = document.getElementById('currentUsername');
+        const tabsContent = document.getElementById('tabsContent');
+        const loadingTip = document.getElementById('loadingTip');
+        const uploadBtn = document.getElementById('uploadBtn');
+        const downloadBtn = document.getElementById('downloadBtn');
+        const deleteBtn = document.getElementById('deleteBtn');
+        const logoutBtn = document.getElementById('logoutBtn');
+        const unregisterBtn = document.getElementById('unregisterBtn');
+        const submitLogout = document.getElementById('submitLogout');
+        const submitUnregister = document.getElementById('submitUnregister');
+        // 新增：获取隐藏的file输入框
+        const fileInput = document.getElementById('fileInput');
+
+        // 存储选中的项（文件+目录均支持）
+        let selectedItems = new Map(); // key: 项目名称, value: 项目类型
+
+        // 接口请求（带超时）
+        async function getSpaceData() {
+            try {
+                const res = await axios({
+                    method: 'get',
+                    url: '/juzdownload/file/get-content',
+                    headers: { 'Content-Type': 'application/json' },
+                    timeout: 5000
+                });
+                if (res.data && 'username' in res.data && 'file' in res.data && 'directory' in res.data) {
+                    spaceData = res.data;
+                    currentUsername.textContent = spaceData.username;
+                    // 清空选中状态，渲染全部数据
+                    selectedItems.clear();
+                    renderAllItems();
+                } else {
+                    throw new Error('数据格式异常');
+                }
+            } catch (err) {
+                loadingTip.textContent = '加载失败：' + (err.message || '网络错误');
+                console.error('接口请求失败：', err);
+            } finally {
+                loadingTip.style.display = 'none';
+            }
+        }
+
+        // 渲染全部文件和目录（无筛选，直接放在一起）
+        function renderAllItems() {
+            tabsContent.innerHTML = '';
+            const fullList = [];
+            // 追加文件数据
+            spaceData.file.forEach(fileName => fullList.push({ name: fileName, type: 'file' }));
+            // 追加目录数据（与文件放在同一列表）
+            spaceData.directory.forEach(dirName => fullList.push({ name: dirName, type: 'directory' }));
+
+            if (fullList.length === 0) {
+                const emptyTip = document.createElement('div');
+                emptyTip.style.textAlign = 'center';
+                emptyTip.style.padding = '100px 0';
+                emptyTip.style.color = '#999';
+                emptyTip.textContent = '暂无文件或目录数据';
+                tabsContent.appendChild(emptyTip);
+                return;
+            }
+
+            // 渲染列表容器
+            const listContainer = document.createElement('div');
+            listContainer.className = 'list-container';
+            fullList.forEach(item => {
+                const itemElement = document.createElement('div');
+                itemElement.className = item.type === 'file' ? 'file-item' : 'dir-item';
+                itemElement.setAttribute('data-name', item.name);
+                itemElement.setAttribute('data-type', item.type);
+
+                // 恢复选中状态
+                if (selectedItems.has(item.name)) {
+                    itemElement.classList.add('selected');
+                }
+
+                // 选中标记（右上角对勾）
+                const itemCheck = document.createElement('div');
+                itemCheck.className = 'item-check';
+                itemCheck.textContent = '✓';
+
+                // 项目图标和名称
+                const itemIcon = document.createElement('div');
+                itemIcon.className = 'item-icon';
+                itemIcon.innerHTML = item.type === 'file' ? '📄' : '📁';
+                const itemName = document.createElement('div');
+                itemName.className = 'item-name';
+                itemName.textContent = item.name;
+
+                // 组装元素
+                itemElement.appendChild(itemCheck);
+                itemElement.appendChild(itemIcon);
+                itemElement.appendChild(itemName);
+
+                // 绑定选中切换事件
+                itemElement.addEventListener('click', () => toggleItemSelect(itemElement, item.name, item.type));
+
+                listContainer.appendChild(itemElement);
+            });
+            tabsContent.appendChild(listContainer);
+        }
+
+        // 切换项的选中状态（文件+目录均支持）
+        function toggleItemSelect(itemElement, itemName, itemType) {
+            const isSelected = itemElement.classList.contains('selected');
+            if (isSelected) {
+                // 取消选中
+                itemElement.classList.remove('selected');
+                selectedItems.delete(itemName);
+            } else {
+                // 选中
+                itemElement.classList.add('selected');
+                selectedItems.set(itemName, itemType);
+            }
+            console.log('当前选中项：', Array.from(selectedItems.entries()));
+        }
+
+        // 构造符合要求的请求参数（{file: [], directory: []}）
+        function buildRequestParams() {
+            const params = {
+                file: [], // 存储选中的文件名数组
+                directory: [] // 存储选中的目录名数组
+            };
+
+            // 遍历选中项，按类型分类填充数组
+            selectedItems.forEach((type, name) => {
+                if (type === 'file') {
+                    params.file.push(name);
+                } else if (type === 'directory') {
+                    params.directory.push(name);
+                }
+            });
+
+            return params;
+        }
+
+        // 下载按钮 - 无选中弹提示，有选中发POST请求（支持二进制文件流下载）
+        downloadBtn.addEventListener('click', async () => {
+            // 1. 判断是否有选中内容
+            if (selectedItems.size === 0) {
+                alert('请选择要下载的文件或目录');
+                return;
+            }
+
+            // 2. 构造符合要求的请求参数
+            const downloadParams = buildRequestParams();
+
+            try {
+                // 3. 发送POST请求到指定下载接口（关键：responseType设为blob）
+                const res = await axios({
+                    method: 'post',
+                    url: '/juzdownload/file/download',
+                    data: downloadParams,
+                    headers: { 'Content-Type': 'application/json' },
+                    timeout: 30000, // 延长超时时间，适配大文件下载
+                    responseType: 'blob', // 核心：指定响应类型为二进制流
+                });
+
+                // 4. 处理文件下载逻辑
+                // 4.1 从响应头提取文件名（兼容不同格式的Content-Disposition）
+                const contentDisposition = res.headers['content-disposition'] || '';
+                let fileName = '下载文件'; // 默认文件名
+                const fileNameMatch = contentDisposition.match(/filename="?([^";]+)"?/);
+                if (fileNameMatch && fileNameMatch[1]) {
+                    // 解码中文文件名（处理后端编码的情况）
+                    fileName = decodeURIComponent(escape(fileNameMatch[1]));
+                }
+
+                // 4.2 创建临时下载链接
+                const blob = new Blob([res.data]); // 将二进制数据转为Blob对象
+                const downloadUrl = URL.createObjectURL(blob); // 生成临时URL
+
+                // 4.3 创建a标签触发下载
+                const a = document.createElement('a');
+                a.href = downloadUrl;
+                a.download = fileName; // 设置下载文件名
+                a.style.display = 'none';
+                document.body.appendChild(a);
+                a.click(); // 触发点击下载
+
+                // 4.4 清理临时资源
+                document.body.removeChild(a);
+                URL.revokeObjectURL(downloadUrl); // 释放URL对象，避免内存泄漏
+
+                console.log(`文件【${fileName}】下载触发成功`);
+                alert('下载请求已处理，文件将自动保存');
+
+            } catch (err) {
+                // 5. 请求失败提示（区分普通错误和文件流错误）
+                const errMsg = err.response?.data?.msg || err.message || '网络异常/下载接口返回非文件流';
+                alert('下载请求失败：' + errMsg);
+                console.error('下载接口请求失败：', err);
+            }
+        });
+
+        // 删除按钮 - 无选中弹提示，有选中发POST请求（格式调整）
+        deleteBtn.addEventListener('click', async () => {
+            // 1. 判断是否有选中内容
+            if (selectedItems.size === 0) {
+                alert('请选择要删除的文件或目录');
+                return;
+            }
+
+            // 2. 二次确认删除（防止误操作）
+            const selectedNames = Array.from(selectedItems.keys()).join(', ');
+            if (!confirm(`确定要删除：${selectedNames}吗？删除后无法恢复`)) {
+                return;
+            }
+
+            // 3. 构造符合要求的请求参数
+            const deleteParams = buildRequestParams();
+
+            try {
+                // 4. 发送POST请求到指定删除接口
+                const res = await axios({
+                    method: 'post',
+                    url: '/juzdownload/file/delete',
+                    data: deleteParams, // 传入调整后的格式参数
+                    headers: { 'Content-Type': 'application/json' },
+                    timeout: 10000
+                });
+
+                // 5. 请求成功后处理
+                alert(`删除成功：${res.data.message || selectedNames}`);
+                console.log('删除请求成功返回：', res.data);
+                console.log('发送的删除参数：', deleteParams); // 打印参数，方便调试
+
+                // 6. 清空选中状态并刷新数据
+                selectedItems.clear();
+                getSpaceData();
+            } catch (err) {
+                // 7. 请求失败提示
+                alert('删除请求失败：' + (err.response?.data?.msg || err.message || '网络异常'));
+                console.error('删除接口请求失败：', err);
+            }
+        });
+
+        // 核心修改：上传按钮功能实现（触发原生文件选择器 + 二进制上传）
+        // 步骤1：点击「上传」按钮，触发隐藏的file输入框点击事件
+        uploadBtn.addEventListener('click', () => {
+            // 重置file输入框（避免重复选择同一文件时不触发change事件）
+            fileInput.value = '';
+            // 触发原生文件选择器
+            fileInput.click();
+        });
+
+        // 优化：支持批量上传文件，遍历所有选中的文件逐一上传
+        fileInput.addEventListener('change', async (e) => {
+            const selectedFiles = e.target.files;
+            // 判断是否选择了文件（批量选择时files是类数组，长度>=1）
+            if (selectedFiles.length === 0) {
+                alert('未选择任何文件');
+                return;
+            }
+
+            // 遍历所有选中的文件，逐一上传
+            for (let i = 0; i < selectedFiles.length; i++) {
+                const file = selectedFiles[i];
+                try {
+                    const formData = new FormData();
+                    formData.append('file', file, file.name);
+
+                    const res = await axios({
+                        method: 'post',
+                        url: '/juzdownload/file/upload',
+                        data: formData,
+                        timeout: 30000,
+                        onUploadProgress: (progressEvent) => {
+                            const progress = Math.round((progressEvent.loaded / progressEvent.total) * 100);
+                            console.log(`文件【${file.name}】上传中：${progress}%`);
+                        }
+                    });
+
+                    alert(`文件【${file.name}】上传成功：`, res.data);
+                    // 单个文件上传成功后即时刷新列表（也可所有文件上传完再刷新）
+                    await getSpaceData();
+                } catch (err) {
+                    const errMsg = err.response?.data?.msg || err.message || '网络异常';
+                    alert(`文件【${file.name}】上传失败：${errMsg}`);
+                    console.error(`文件【${file.name}】上传失败：`, err);
+                    // 单个文件失败不影响其他文件上传，继续循环
+                    continue;
+                }
+            }
+
+        });
+
+        // 登出/注销逻辑
+        logoutBtn.addEventListener('click', () => logoutConfirmModal.show());
+        unregisterBtn.addEventListener('click', () => unregisterConfirmModal.show());
+
+        // 核心修改：登出改为GET请求，不发送用户名
+        submitLogout.addEventListener('click', () => {
+            axios.get('/juzdownload/iam/logout', {
+                timeout: 5000
+            }).then(() => {
+                window.location.href = '/juzdownload/index'
+            }).catch(err => {
+                alert('登出失败：' + (err.message || '网络错误'));
+                logoutConfirmModal.hide();
+            });
+        });
+
+        submitUnregister.addEventListener('click', () => {
+            axios.post('/juzdownload/iam/unregister', { username: spaceData.username }, {
+                headers: { 'Content-Type': 'application/json' }
+            }).then(() => {
+                alert('注销成功');
+                window.location.href = '/juzdownload/index';
+            }).catch(err => {
+                alert('注销失败：' + (err.message || '网络错误'));
+                unregisterConfirmModal.hide();
+            });
+        });
+
+        // 页面初始化
+        window.onload = async function() {
+            await getSpaceData();
+        };
+    </script>
+</body>
+</html>
